@@ -181,25 +181,27 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
             comments: 0
           }
           setPost(foundPost)
+          // Show the post right away; related posts load in the background
+          setLoading(false)
 
-          // Fetch related posts based on tags
-          try {
-            const tagsQuery = blogData.tags?.join(',') || ''
-            if (tagsQuery) {
-              const relatedResponse = await fetch(`/api/blog?search=${tagsQuery}`)
-              const relatedResult = await relatedResponse.json()
-              
-              if (relatedResult.success && relatedResult.data) {
-                // Filter out current post and only show published posts
-                const filtered = relatedResult.data
-                  .filter((p: any) => (p.id || p._id) !== (blogData.id || blogData._id) && p.status === 'published')
-                  .slice(0, 2)
-                setRelatedPosts(filtered)
-              }
-            }
-          } catch (error) {
-            console.error('Error fetching related posts:', error)
-            setRelatedPosts([])
+          // Fetch related posts based on tags (non-blocking)
+          const tagsQuery = blogData.tags?.join(',') || ''
+          if (tagsQuery) {
+            fetch(`/api/blog?search=${encodeURIComponent(tagsQuery)}`)
+              .then((res) => res.json())
+              .then((relatedResult) => {
+                if (relatedResult.success && relatedResult.data) {
+                  // Filter out current post and only show published posts
+                  const filtered = relatedResult.data
+                    .filter((p: any) => (p.id || p._id) !== (blogData.id || blogData._id) && p.status === 'published')
+                    .slice(0, 2)
+                  setRelatedPosts(filtered)
+                }
+              })
+              .catch((error) => {
+                console.error('Error fetching related posts:', error)
+                setRelatedPosts([])
+              })
           }
         } else {
           setPost(null)

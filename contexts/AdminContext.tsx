@@ -25,7 +25,7 @@ interface Course {
 interface BlogPost {
   id: string
   title: string
-  content: string
+  content?: string // not included in list responses (only in /api/blog/[id])
   excerpt: string | null
   tags: string[]
   status: 'published' | 'draft'

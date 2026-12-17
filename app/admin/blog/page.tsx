@@ -77,8 +77,14 @@ export default function BlogAdminPage() {
   // Handle status toggle
   const handleToggleStatus = async (id: string) => {
     try {
-      const blog = blogs.find(b => b.id === id)
-      if (!blog) return
+      // The list no longer carries full content/image, so load the full post first
+      const fullResponse = await fetch(`/api/blog/${id}`)
+      const fullResult = await fullResponse.json()
+      if (!fullResult.success || !fullResult.data) {
+        alert('Failed to load blog post: ' + (fullResult.error || 'Unknown error'))
+        return
+      }
+      const blog = fullResult.data
 
       const newStatus = blog.status === 'published' ? 'draft' : 'published'
       

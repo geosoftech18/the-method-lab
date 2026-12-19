@@ -1,9 +1,17 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect } from 'react'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
 import Header from '@/components/Header'
+import {
+  fetchBlogBySlug,
+  getCachedBlogBySlug,
+  getCachedRelatedPosts,
+  setCachedRelatedPosts,
+  prefetchBlogBySlug,
+  type BlogDetailPost,
+} from '@/lib/blogCache'
 import { 
   ArrowLeft, 
   Calendar, 
@@ -34,11 +42,12 @@ interface BlogPost {
 }
 
 export default function BlogDetailPage({ params }: { params: Promise<{ slug: string }> }) {
-  const [post, setPost] = useState<BlogPost | null>(null)
-  const [relatedPosts, setRelatedPosts] = useState<BlogPost[]>([])
+  const [post, setPost] = useState<BlogDetailPost | null>(null)
+  const [relatedPosts, setRelatedPosts] = useState<BlogDetailPost[]>([])
   const [loading, setLoading] = useState(true)
   const [liked, setLiked] = useState(false)
   const [slug, setSlug] = useState<string>('')
+  const [fromCache, setFromCache] = useState(false)
 
   // Fallback dummy blog posts data
   // const dummyPosts: BlogPost[] = [
@@ -159,50 +168,66 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
     initParams()
   }, [params])
 
+  useLayoutEffect(() => {
+    if (!slug) return
+    const cached = getCachedBlogBySlug(slug)
+    if (cached) {
+      setPost(cached)
+      setRelatedPosts((getCachedRelatedPosts(slug) || []) as BlogDetailPost[])
+      setLoading(false)
+      setFromCache(true)
+    }
+  }, [slug])
+
   useEffect(() => {
     if (!slug) return
-    
-    // Load post from API
-    const fetchPost = async () => {
+
+    const applyRelated = (blogData: BlogDetailPost) => {
+      const cachedRelated = getCachedRelatedPosts(slug)
+      if (cachedRelated) {
+        setRelatedPosts(cachedRelated as BlogDetailPost[])
+        return
+      }
+
+      const tagsQuery = blogData.tags?.join(',') || ''
+      if (!tagsQuery) return
+
+      fetch(`/api/blog?search=${encodeURIComponent(tagsQuery)}`)
+        .then((res) => res.json())
+        .then((relatedResult) => {
+          if (relatedResult.success && relatedResult.data) {
+            const filtered = relatedResult.data
+              .filter((p: any) => (p.id || p._id) !== (blogData.id || blogData._id) && p.status === 'published')
+              .slice(0, 2)
+            setRelatedPosts(filtered)
+            setCachedRelatedPosts(slug, filtered)
+          }
+        })
+        .catch((error) => {
+          console.error('Error fetching related posts:', error)
+          setRelatedPosts([])
+        })
+    }
+
+    const cached = getCachedBlogBySlug(slug)
+    if (cached) {
+      setPost(cached)
+      setLoading(false)
+      setFromCache(true)
+      applyRelated(cached)
+      return
+    }
+
+    const loadPost = async () => {
       setLoading(true)
-      
+
       try {
-        const response = await fetch(`/api/blog/slug/${slug}`)
-        const result = await response.json()
+        const foundPost = await fetchBlogBySlug(slug)
 
-        if (result.success && result.data) {
-          const blogData = result.data
-          // Add default values if missing
-          const foundPost: BlogPost = {
-            ...blogData,
-            author: 'The Method Lab Team',
-            readTime: '5 min read',
-            likes: 0,
-            comments: 0
-          }
+        if (foundPost) {
           setPost(foundPost)
-          // Show the post right away; related posts load in the background
           setLoading(false)
-
-          // Fetch related posts based on tags (non-blocking)
-          const tagsQuery = blogData.tags?.join(',') || ''
-          if (tagsQuery) {
-            fetch(`/api/blog?search=${encodeURIComponent(tagsQuery)}`)
-              .then((res) => res.json())
-              .then((relatedResult) => {
-                if (relatedResult.success && relatedResult.data) {
-                  // Filter out current post and only show published posts
-                  const filtered = relatedResult.data
-                    .filter((p: any) => (p.id || p._id) !== (blogData.id || blogData._id) && p.status === 'published')
-                    .slice(0, 2)
-                  setRelatedPosts(filtered)
-                }
-              })
-              .catch((error) => {
-                console.error('Error fetching related posts:', error)
-                setRelatedPosts([])
-              })
-          }
+          applyRelated(foundPost)
         } else {
           setPost(null)
         }
@@ -210,11 +235,11 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
         console.error('Error loading blog post:', error)
         setPost(null)
       } finally {
-      setLoading(false)
+        setLoading(false)
       }
     }
 
-    fetchPost()
+    loadPost()
   }, [slug])
 
   const handleLike = () => {
@@ -274,7 +299,7 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
       <div className="border-b border-gray-200 bg-white/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-5xl mx-auto px-4 py-6">
           <motion.div
-            initial={{ opacity: 0, y: -20 }}
+            initial={fromCache ? false : { opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             className="flex items-center justify-between"
           >
@@ -315,9 +340,9 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
       <div className="max-w-5xl mx-auto px-4 py-8">
         {/* Featured Image */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={fromCache ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
+          transition={{ delay: fromCache ? 0 : 0.1 }}
           className="mb-8"
         >
           {post.featuredImage ? (
@@ -337,9 +362,9 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
 
         {/* Post Content */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={fromCache ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
+          transition={{ delay: fromCache ? 0 : 0.2 }}
         >
           <div className="bg-white border border-gray-200 rounded-lg shadow-xl">
             <div className="p-8">
@@ -603,6 +628,7 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
                 <Link 
                   key={relatedPost.id || relatedPost._id || index}
                   href={`/blog/${relatedPost.slug || relatedPost.title.toLowerCase().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-')}`}
+                  onMouseEnter={() => prefetchBlogBySlug(relatedPost.slug || '')}
                 >
                   <div className="bg-white border border-gray-200 rounded-lg hover:border-ablr-primary/30 hover:shadow-lg transition-all duration-300 cursor-pointer group">
                     <div className="p-6">

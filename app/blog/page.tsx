@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect } from 'react'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
 import Header from '@/components/Header'
@@ -10,33 +10,40 @@ import {
   Tag,
   ArrowRight
 } from 'lucide-react'
-
-interface BlogPost {
-  id: string
-  title: string
-  excerpt: string
-  tags: string[]
-  status: 'published' | 'draft'
-  featuredImage: string | null
-  slug: string
-  createdAt: string
-}
+import {
+  fetchPublishedBlogs,
+  getCachedPublishedBlogs,
+  prefetchBlogBySlug,
+  type BlogListPost,
+} from '@/lib/blogCache'
 
 export default function BlogPage() {
-  const [posts, setPosts] = useState<BlogPost[]>([])
+  const [posts, setPosts] = useState<BlogListPost[]>([])
   const [loading, setLoading] = useState(true)
+  const [fromCache, setFromCache] = useState(false)
+
+  // Restore cached posts before paint so returning from a post looks instant
+  useLayoutEffect(() => {
+    const cached = getCachedPublishedBlogs()
+    if (cached) {
+      setPosts(cached)
+      setLoading(false)
+      setFromCache(true)
+    }
+  }, [])
 
   useEffect(() => {
+    if (getCachedPublishedBlogs()) {
+      setPosts(getCachedPublishedBlogs() || [])
+      setLoading(false)
+      return
+    }
+
     const loadBlogs = async () => {
       try {
-        const response = await fetch('/api/blog?status=published')
-        const result = await response.json()
-
-        if (result.success) {
-          setPosts(result.data)
-        } else {
-          console.error('Error loading blogs:', result.error)
-        }
+        const data = await fetchPublishedBlogs()
+        setPosts(data)
+        data.forEach((post) => prefetchBlogBySlug(post.slug))
       } catch (error) {
         console.error('Error loading blogs:', error)
       } finally {
@@ -55,7 +62,7 @@ export default function BlogPage() {
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <motion.div
-          initial={{ opacity: 0, y: -20 }}
+          initial={fromCache ? false : { opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           className="text-center mb-8"
         >
@@ -78,11 +85,15 @@ export default function BlogPage() {
             {posts.map((post, index) => (
             <motion.div
               key={post.id}
-              initial={{ opacity: 0, y: 20 }}
+              initial={fromCache ? false : { opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
+              transition={{ delay: fromCache ? 0 : index * 0.1 }}
             >
-              <Link href={`/blog/${post.slug}`}>
+              <Link
+                href={`/blog/${post.slug}`}
+                onMouseEnter={() => prefetchBlogBySlug(post.slug)}
+                onFocus={() => prefetchBlogBySlug(post.slug)}
+              >
                 <div className="bg-white border border-gray-200 rounded-lg shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 group cursor-pointer h-full flex flex-col">
                 {/* Featured Image */}
                 <div className="relative overflow-hidden rounded-t-lg">
@@ -161,7 +172,7 @@ export default function BlogPage() {
         {/* Empty State (if no posts) */}
         {!loading && posts.length === 0 && (
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={fromCache ? false : { opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             className="text-center py-16"
           >

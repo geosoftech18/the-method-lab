@@ -22,7 +22,18 @@ export async function GET(
       )
     }
 
-    return NextResponse.json({ success: true, data: blog })
+    // Serve large base64 featured images via a cacheable image URL instead of
+    // embedding them in the JSON payload. Full image data is still available
+    // from /api/blog/[id] for admin editing.
+    const isDataUri = !!blog.featuredImage && blog.featuredImage.startsWith('data:')
+    const data = {
+      ...blog,
+      featuredImage: isDataUri
+        ? `/api/blog/${blog.id}/image?v=${new Date(blog.updatedAt).getTime()}`
+        : blog.featuredImage,
+    }
+
+    return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Error fetching blog by slug:', error)
     return NextResponse.json(
@@ -31,7 +42,3 @@ export async function GET(
     )
   }
 }
-
-
-
-

@@ -11,19 +11,9 @@ export default function TestimonialsList() {
   const { testimonials = [], testimonialsLoading, fetchTestimonials, invalidateTestimonials } = useAdmin()
   const [searchQuery, setSearchQuery] = useState('')
 
-  // Initial load
   useEffect(() => {
-    fetchTestimonials(true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // Search filter
-  useEffect(() => {
-    if (searchQuery !== undefined) {
-      fetchTestimonials(false, { search: searchQuery || undefined })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery])
+    fetchTestimonials(false, { search: searchQuery || undefined })
+  }, [searchQuery, fetchTestimonials])
 
   const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to delete this testimonial?')) {
@@ -140,8 +130,10 @@ export default function TestimonialsList() {
                     <td className="px-6 py-4">
                       {testimonial.image ? (
                         <img
-                          src={testimonial.image}
+                          src={testimonial.image.replace(/([?&]w=)\d+/, '$1160')}
                           alt={testimonial.name}
+                          loading="lazy"
+                          decoding="async"
                           className="w-16 h-16 rounded-full object-cover"
                         />
                       ) : (

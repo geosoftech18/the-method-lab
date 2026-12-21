@@ -119,8 +119,10 @@ export default function FacultyList() {
                     <td className="px-6 py-4">
                       {member.image ? (
                         <img
-                          src={member.image}
+                          src={member.image.replace(/([?&]w=)\d+/, '$1160')}
                           alt={member.name}
+                          loading="lazy"
+                          decoding="async"
                           className="w-16 h-16 rounded-full object-cover"
                         />
                       ) : (

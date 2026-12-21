@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect } from 'react'
 import { ChevronLeft, ChevronRight, Linkedin } from 'lucide-react'
 import ScrollAnimation from './ScrollAnimation'
+import { fetchPublicFaculty, getCachedFaculty, seedFacultyCache, type PublicFacultyMember } from '@/lib/facultyCache'
 
 interface FacultyMember {
   name: string
@@ -11,41 +12,57 @@ interface FacultyMember {
   linkedin: string
 }
 
-export default function Faculty() {
-  const [faculty, setFaculty] = useState<FacultyMember[]>([])
-  const [loading, setLoading] = useState(true)
+export default function Faculty({ initialFaculty }: { initialFaculty?: PublicFacultyMember[] }) {
+  const mapFaculty = (data: any[]): FacultyMember[] =>
+    data.map((item: any) => ({
+      name: item.name,
+      title: item.role,
+      image: item.image || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400&h=400&fit=crop',
+      linkedin: item.linkedinUrl || '#',
+    }))
+
+  const [faculty, setFaculty] = useState<FacultyMember[]>(
+    initialFaculty ? mapFaculty(initialFaculty) : []
+  )
+  const [loading, setLoading] = useState(!initialFaculty)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isTransitioning, setIsTransitioning] = useState(false)
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
+  useLayoutEffect(() => {
+    if (initialFaculty?.length) {
+      seedFacultyCache(initialFaculty)
+      return
+    }
+    const cached = getCachedFaculty()
+    if (cached) {
+      setFaculty(mapFaculty(cached))
+      setLoading(false)
+    }
+  }, [initialFaculty])
+
   // Fetch faculty from database
   useEffect(() => {
-    const fetchFaculty = async () => {
+    if (initialFaculty?.length) {
+      setFaculty(mapFaculty(initialFaculty))
+      setLoading(false)
+      return
+    }
+
+    const loadFaculty = async () => {
       try {
-        const response = await fetch('/api/faculty')
-        const result = await response.json()
-        
-        if (result.success && result.data) {
-          // Map database fields to UI format
-          const mappedFaculty: FacultyMember[] = result.data.map((item: any) => ({
-            name: item.name,
-            title: item.role,
-            image: item.image || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400&h=400&fit=crop', // Fallback image
-            linkedin: item.linkedinUrl || '#', // Fallback to # if no LinkedIn URL
-          }))
-          setFaculty(mappedFaculty)
-        }
+        const data = await fetchPublicFaculty()
+        setFaculty(mapFaculty(data))
       } catch (error) {
         console.error('Error fetching faculty:', error)
-        // Keep empty array on error
         setFaculty([])
       } finally {
         setLoading(false)
       }
     }
 
-    fetchFaculty()
-  }, [])
+    loadFaculty()
+  }, [initialFaculty])
 
   // Always show 4 cards on desktop, responsive on smaller screens
   const getCardsPerView = () => {
@@ -157,6 +174,8 @@ export default function Faculty() {
                         <img
                           src={member.image}
                           alt={member.name}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover "
                         />
                       </div>

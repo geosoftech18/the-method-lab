@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { idsWithStoredImage, publicImageUrl } from '@/lib/storedImage'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,14 +20,40 @@ export async function GET(request: NextRequest) {
       ]
     }
 
-    const faculty = await prisma.facultyMember.findMany({
-      where,
-      orderBy: {
-        createdAt: 'desc',
-      },
-    })
+    // List responses never include stored base64 photos. Those made production
+    // payloads huge. Full image data is still available from /api/faculty/[id].
+    const [faculty, idsWithImages] = await Promise.all([
+      prisma.facultyMember.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          name: true,
+          role: true,
+          bio: true,
+          linkedinUrl: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+      idsWithStoredImage('faculty_members', 'image'),
+    ])
 
-    return NextResponse.json({ success: true, data: faculty })
+    const data = faculty.map((member) => ({
+      ...member,
+      image: idsWithImages.has(member.id)
+        ? publicImageUrl(`/api/faculty/${member.id}/image`, member.updatedAt, 800)
+        : null,
+    }))
+
+    return NextResponse.json(
+      { success: true, data },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        },
+      }
+    )
   } catch (error: any) {
     console.error('Error fetching faculty:', error)
     return NextResponse.json(

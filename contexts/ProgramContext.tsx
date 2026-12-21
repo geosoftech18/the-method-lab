@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { usePathname } from 'next/navigation'
 
 interface Program {
   id: string
@@ -114,6 +115,9 @@ const defaultContextValue: ProgramContextType = {
 }
 
 export function ProgramProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname()
+  const isAdminRoute = pathname?.startsWith('/admin') ?? false
+
   // Check if we're in a browser environment
   const [isClient, setIsClient] = useState(false)
   
@@ -161,6 +165,13 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Only fetch on client side
     if (!isClient) return
+
+    // Admin pages load their own list data. Skip the public programme
+    // payload here so /admin does not download full program/course records.
+    if (isAdminRoute) {
+      setLoading(false)
+      return
+    }
     
     const fetchAll = async () => {
       setLoading(true)
@@ -168,7 +179,7 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
       setLoading(false)
     }
     fetchAll()
-  }, [isClient])
+  }, [isClient, isAdminRoute])
 
   const refreshPrograms = async () => {
     await fetchPrograms()

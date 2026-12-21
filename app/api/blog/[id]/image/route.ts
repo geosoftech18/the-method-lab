@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getCachedImageResponse, parseImageWidth, serveStoredImage } from '@/lib/storedImage'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,39 +11,17 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
+    const width = parseImageWidth(request.nextUrl.searchParams.get('w'), 900)
+    const cacheKey = `blog:${params.id}:w${width}`
+    const cached = getCachedImageResponse(cacheKey)
+    if (cached) return cached
+
     const blog = await prisma.blog.findUnique({
       where: { id: params.id },
       select: { featuredImage: true },
     })
 
-    const image = blog?.featuredImage
-    if (!image) {
-      return new NextResponse(null, { status: 404 })
-    }
-
-    // External URL – just redirect
-    if (/^https?:\/\//i.test(image)) {
-      return NextResponse.redirect(image)
-    }
-
-    const match = image.match(/^data:([^;,]+)(;base64)?,([\s\S]*)$/)
-    if (!match) {
-      return new NextResponse(null, { status: 404 })
-    }
-
-    const [, mimeType, isBase64, payload] = match
-    const buffer = isBase64
-      ? Buffer.from(payload, 'base64')
-      : Buffer.from(decodeURIComponent(payload))
-
-    return new NextResponse(new Uint8Array(buffer), {
-      status: 200,
-      headers: {
-        'Content-Type': mimeType,
-        'Content-Length': buffer.length.toString(),
-        'Cache-Control': 'public, max-age=31536000, immutable',
-      },
-    })
+    return serveStoredImage(`blog:${params.id}`, blog?.featuredImage, width)
   } catch (error) {
     console.error('Error fetching blog image:', error)
     return new NextResponse(null, { status: 500 })

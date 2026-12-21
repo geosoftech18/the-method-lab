@@ -250,7 +250,7 @@ export default function BlogAdminPage() {
                 key={blog.id}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.05 }}
+                transition={{ delay: 0 }}
               >
                 <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl shadow-xl hover:shadow-2xl transition-all duration-300">
                   <div className="p-6">
@@ -259,8 +259,10 @@ export default function BlogAdminPage() {
                       {blog.featuredImage && (
                         <div className="md:w-48 flex-shrink-0">
                           <img
-                            src={blog.featuredImage}
+                            src={blog.featuredImage.replace(/([?&]w=)\d+/, '$1400')}
                             alt={blog.title}
+                            loading="lazy"
+                            decoding="async"
                             className="w-full h-32 md:h-full object-cover rounded-xl"
                           />
                         </div>

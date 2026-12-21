@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { idsWithStoredImage, publicImageUrl } from '@/lib/storedImage'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,39 +26,42 @@ export async function GET(request: NextRequest) {
       ]
     }
 
-    // List view: skip the heavy `content` field (full HTML) – it's only needed
-    // on the detail/edit endpoints (/api/blog/[id] and /api/blog/slug/[slug]).
-    const blogs = await prisma.blog.findMany({
-      where,
-      orderBy: {
-        createdAt: 'desc',
-      },
-      select: {
-        id: true,
-        title: true,
-        excerpt: true,
-        slug: true,
-        tags: true,
-        status: true,
-        featuredImage: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    })
+    // List view: skip the heavy `content` and base64 `featuredImage` fields.
+    const [blogs, idsWithImages] = await Promise.all([
+      prisma.blog.findMany({
+        where,
+        orderBy: {
+          createdAt: 'desc',
+        },
+        select: {
+          id: true,
+          title: true,
+          excerpt: true,
+          slug: true,
+          tags: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+      idsWithStoredImage('blogs', 'featuredImage'),
+    ])
 
-    // Base64 images make the list payload huge. Serve them through a cacheable
-    // image endpoint instead (versioned by updatedAt so edits bust the cache).
-    const data = blogs.map((blog) => {
-      const isDataUri = !!blog.featuredImage && blog.featuredImage.startsWith('data:')
-      return {
-        ...blog,
-        featuredImage: isDataUri
-          ? `/api/blog/${blog.id}/image?v=${new Date(blog.updatedAt).getTime()}`
-          : blog.featuredImage,
+    const data = blogs.map((blog) => ({
+      ...blog,
+      featuredImage: idsWithImages.has(blog.id)
+        ? publicImageUrl(`/api/blog/${blog.id}/image`, blog.updatedAt, 900)
+        : null,
+    }))
+
+    return NextResponse.json(
+      { success: true, data },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        },
       }
-    })
-
-    return NextResponse.json({ success: true, data })
+    )
   } catch (error) {
     console.error('Error fetching blogs:', error)
     return NextResponse.json(

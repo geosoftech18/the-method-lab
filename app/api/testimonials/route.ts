@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { idsWithStoredImage, publicImageUrl } from '@/lib/storedImage'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,14 +20,38 @@ export async function GET(request: NextRequest) {
       ]
     }
 
-    const testimonials = await prisma.testimonialMember.findMany({
-      where,
-      orderBy: {
-        createdAt: 'desc',
-      },
-    })
+    const [testimonials, idsWithImages] = await Promise.all([
+      prisma.testimonialMember.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          name: true,
+          designation: true,
+          testimonial: true,
+          rating: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
+      idsWithStoredImage('testimonial_members', 'image'),
+    ])
 
-    return NextResponse.json({ success: true, data: testimonials })
+    const data = testimonials.map((item) => ({
+      ...item,
+      image: idsWithImages.has(item.id)
+        ? publicImageUrl(`/api/testimonials/${item.id}/image`, item.updatedAt, 400)
+        : null,
+    }))
+
+    return NextResponse.json(
+      { success: true, data },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        },
+      }
+    )
   } catch (error: any) {
     console.error('Error fetching testimonials:', error)
     return NextResponse.json(

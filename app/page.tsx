@@ -1,3 +1,4 @@
+import { getPublicFaculty } from '@/lib/publicData'
 import Header from '@/components/Header'
 import Hero from '@/components/Hero'
 import WhatIsABLR from '@/components/WhatIsABLR'
@@ -19,7 +20,9 @@ import ScrollToTop from '@/components/ScrollToTop'
 
 export const dynamic = 'force-dynamic'
 
-export default function Home() {
+export default async function Home() {
+  const faculty = await getPublicFaculty()
+
   return (
     <main className="min-h-screen">
       <ScrollProgress />
@@ -34,7 +37,7 @@ export default function Home() {
       <Quote />
       <WhatYouWillAchieve />
       <ExploreABLR />
-      <Faculty />
+      <Faculty initialFaculty={faculty} />
       <Testimonials />
       <FAQ />
       <Newsletter />

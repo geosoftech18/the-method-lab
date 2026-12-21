@@ -3,8 +3,24 @@ import { prisma } from '@/lib/prisma'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const view = new URL(request.url).searchParams.get('view')
+
+    if (view === 'admin') {
+      const courses = await prisma.course.findMany({
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          title: true,
+          tagline: true,
+          price: true,
+          createdAt: true,
+        },
+      })
+      return NextResponse.json(courses)
+    }
+
     const courses = await prisma.course.findMany({
       include: {
         faculty: true,

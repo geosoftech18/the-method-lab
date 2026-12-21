@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { publicImageUrl, recordHasStoredImage } from '@/lib/storedImage'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,6 +14,17 @@ export async function GET(
     
     const blog = await prisma.blog.findUnique({
       where: { slug },
+      select: {
+        id: true,
+        title: true,
+        content: true,
+        excerpt: true,
+        slug: true,
+        tags: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     })
 
     if (!blog) {
@@ -22,18 +34,23 @@ export async function GET(
       )
     }
 
-    // Serve large base64 featured images via a cacheable image URL instead of
-    // embedding them in the JSON payload. Full image data is still available
-    // from /api/blog/[id] for admin editing.
-    const isDataUri = !!blog.featuredImage && blog.featuredImage.startsWith('data:')
+    const hasImage = await recordHasStoredImage('blogs', 'featuredImage', blog.id)
+
     const data = {
       ...blog,
-      featuredImage: isDataUri
-        ? `/api/blog/${blog.id}/image?v=${new Date(blog.updatedAt).getTime()}`
-        : blog.featuredImage,
+      featuredImage: hasImage
+        ? publicImageUrl(`/api/blog/${blog.id}/image`, blog.updatedAt, 1400)
+        : null,
     }
 
-    return NextResponse.json({ success: true, data })
+    return NextResponse.json(
+      { success: true, data },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        },
+      }
+    )
   } catch (error) {
     console.error('Error fetching blog by slug:', error)
     return NextResponse.json(

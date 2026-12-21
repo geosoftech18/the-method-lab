@@ -4,8 +4,29 @@ import { prisma } from '@/lib/prisma'
 export const dynamic = 'force-dynamic'
 
 // GET all programs
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const view = new URL(request.url).searchParams.get('view')
+
+    // Admin list tables only need summary fields. Keep the full public
+    // payload unchanged for the website.
+    if (view === 'admin') {
+      const programs = await prisma.program.findMany({
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          title: true,
+          duration: true,
+          mode: true,
+          wing: true,
+          audience: true,
+          nextCohort: true,
+          createdAt: true,
+        },
+      })
+      return NextResponse.json(programs)
+    }
+
     const programs = await prisma.program.findMany({
       include: {
         faculty: true,

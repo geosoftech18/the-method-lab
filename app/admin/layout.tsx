@@ -16,8 +16,8 @@ export default function AdminLayout({
   const pathname = usePathname()
   const router = useRouter()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null)
-  const [isChecking, setIsChecking] = useState(true)
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(true)
+  const [isChecking, setIsChecking] = useState(false)
   const hasCheckedRef = useRef(false)
 
   // Check authentication status (skip check for login page)

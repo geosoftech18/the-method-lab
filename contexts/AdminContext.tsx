@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from 'react'
+import { createContext, useContext, useState, ReactNode, useCallback, useRef } from 'react'
 
 interface Program {
   id: string
@@ -95,19 +95,19 @@ const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes
 
 export function AdminProvider({ children }: { children: ReactNode }) {
   const [programs, setPrograms] = useState<Program[]>([])
-  const [programsLoading, setProgramsLoading] = useState(false)
+  const [programsLoading, setProgramsLoading] = useState(true)
   
   const [courses, setCourses] = useState<Course[]>([])
-  const [coursesLoading, setCoursesLoading] = useState(false)
+  const [coursesLoading, setCoursesLoading] = useState(true)
   
   const [blogs, setBlogs] = useState<BlogPost[]>([])
-  const [blogsLoading, setBlogsLoading] = useState(false)
+  const [blogsLoading, setBlogsLoading] = useState(true)
   
   const [faculty, setFaculty] = useState<FacultyMember[]>([])
-  const [facultyLoading, setFacultyLoading] = useState(false)
+  const [facultyLoading, setFacultyLoading] = useState(true)
   
   const [testimonials, setTestimonials] = useState<TestimonialMember[]>([])
-  const [testimonialsLoading, setTestimonialsLoading] = useState(false)
+  const [testimonialsLoading, setTestimonialsLoading] = useState(true)
 
   // Cache in refs so fetch callbacks stay stable and empty results still count as cached
   const programsCacheRef = useRef<number | null>(null)
@@ -138,7 +138,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 
     setProgramsLoading(true)
     try {
-      const response = await fetch('/api/programs')
+      const response = await fetch('/api/programs?view=admin')
       if (response.ok) {
         const data = await response.json()
         setPrograms(Array.isArray(data) ? data : [])
@@ -163,7 +163,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 
     setCoursesLoading(true)
     try {
-      const response = await fetch('/api/courses')
+      const response = await fetch('/api/courses?view=admin')
       if (response.ok) {
         const data = await response.json()
         setCourses(Array.isArray(data) ? data : [])
@@ -350,15 +350,6 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const invalidateTestimonials = useCallback(() => {
     testimonialsCacheRef.current = { time: null, filtersKey: '' }
   }, [])
-
-  // Pre-fetch data on mount
-  useEffect(() => {
-    fetchPrograms()
-    fetchCourses()
-    fetchBlogs()
-    fetchFaculty()
-    fetchTestimonials()
-  }, [fetchPrograms, fetchCourses, fetchBlogs, fetchFaculty, fetchTestimonials])
 
   return (
     <AdminContext.Provider

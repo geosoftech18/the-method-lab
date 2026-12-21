@@ -561,16 +561,28 @@ export default function ProgramForm({ program, isEdit }: ProgramFormProps) {
             </label>
             <select
               value=""
-              onChange={(e) => {
+              onChange={async (e) => {
                 const selectedFacultyId = e.target.value
                 if (selectedFacultyId) {
                   const selectedFaculty = faculty.find((f) => f.id === selectedFacultyId)
                   if (selectedFaculty) {
+                    let image = selectedFaculty.image || ''
+                    try {
+                      const response = await fetch(`/api/faculty/${selectedFacultyId}`, {
+                        credentials: 'include',
+                      })
+                      const result = await response.json()
+                      if (result.success && result.data?.image) {
+                        image = result.data.image
+                      }
+                    } catch (error) {
+                      console.error('Error loading faculty image:', error)
+                    }
                     setCurrentFaculty({
                       name: selectedFaculty.name,
                       role: selectedFaculty.role,
                       bio: selectedFaculty.bio,
-                      image: selectedFaculty.image || '',
+                      image,
                     })
                   }
                 }

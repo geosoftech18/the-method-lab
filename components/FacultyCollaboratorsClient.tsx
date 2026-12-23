@@ -2,12 +2,14 @@
 
 import { useState, useEffect, useLayoutEffect } from 'react'
 import { fetchPublicFaculty, getCachedFaculty, seedFacultyCache, type PublicFacultyMember } from '@/lib/facultyCache'
+import { toExternalUrl } from '@/lib/externalUrl'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import ScrollProgress from '@/components/ScrollProgress'
 import ScrollToTop from '@/components/ScrollToTop'
 import ScrollAnimation from '@/components/ScrollAnimation'
-import { GraduationCap, Users, Award, BookOpen, ArrowRight, CheckCircle2, UserCheck, Briefcase, Linkedin, ExternalLink, Building2 } from 'lucide-react'
+import FacultyCarousel from '@/components/FacultyCarousel'
+import { GraduationCap, Users, Award, BookOpen, ArrowRight, CheckCircle2, UserCheck, Briefcase, ExternalLink, Building2 } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 interface FacultyMember {
@@ -20,6 +22,7 @@ interface FacultyMember {
 }
 
 interface FacultyDisplay {
+  id: string
   name: string
   role: string
   type: string
@@ -32,13 +35,14 @@ interface FacultyDisplay {
 export default function FacultyCollaboratorsClient({ initialFaculty }: { initialFaculty?: PublicFacultyMember[] }) {
   const mapFaculty = (data: FacultyMember[]): FacultyDisplay[] =>
     data.map((item) => ({
+      id: item.id,
       name: item.name,
       role: item.role,
       type: 'Current Faculty',
       image: item.image || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400&h=400&fit=crop',
       summary: item.bio,
       tags: undefined,
-      linkedin: item.linkedinUrl || null,
+      linkedin: toExternalUrl(item.linkedinUrl),
     }))
 
   const [currentFaculty, setCurrentFaculty] = useState<FacultyDisplay[]>(
@@ -298,86 +302,15 @@ export default function FacultyCollaboratorsClient({ initialFaculty }: { initial
               <p className="text-gray-600 text-lg">No faculty members available at the moment.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-12 gap-6">
-              {currentFaculty.map((faculty, index) => (
-                <div key={faculty.name + index} className="col-span-12 sm:col-span-6 lg:col-span-3 flex">
-                  <ScrollAnimation direction="up" delay={index * 100} className="flex-1 flex flex-col">
-                    <div className="bg-white border-2 border-gray-200 rounded-xl overflow-hidden card-elevated group hover:border-ablr-primary transition-all duration-500 flex flex-col h-full w-full">
-                      <div className="relative h-64 overflow-hidden flex-shrink-0">
-                        <img
-                          src={faculty.image}
-                          alt={faculty.name}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full h-full object-cover object-top group-hover:scale-110 transition-transform duration-700"
-                          style={{ objectPosition: 'center 20%' }}
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent"></div>
-                        <div className="absolute bottom-4 left-4 right-4">
-                          <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                            faculty.type === 'Current Faculty' 
-                              ? 'bg-ablr-primary text-white' 
-                              : 'bg-ablr-dark text-white'
-                          }`}>
-                            {faculty.type}
-                          </span>
-                        </div>
-                      </div>
-                      
-                      <div className="p-6 flex flex-col flex-1 h-[220px]">
-                        <h3 className="text-xl sm:text-2xl font-serif font-bold mb-2 text-ablr-primary">
-                          {faculty.name}
-                        </h3>
-                        <p className="text-ablr-dark font-semibold mb-4">
-                          {faculty.role}
-                        </p>
-                        
-                        {/* Description - Always Visible with fixed height */}
-                        <p className="text-sm text-gray-700 mb-4 leading-relaxed line-clamp-3 flex-shrink-0">
-                          {faculty.summary}
-                        </p>
-                        
-                        {/* Tags and Links - Visible on Hover */}
-                        {(faculty.tags && faculty.tags.length > 0) || faculty.linkedin ? (
-                          <div className="opacity-0 max-h-0 group-hover:opacity-100 group-hover:max-h-full transition-all duration-500 flex-1 flex flex-col overflow-hidden mt-auto">
-                            {/* Tags */}
-                            {faculty.tags && faculty.tags.length > 0 && (
-                              <div className="flex flex-wrap gap-2 mb-4">
-                                {faculty.tags.map((tag, tagIndex) => (
-                                  <span
-                                    key={tagIndex}
-                                    className="px-3 py-1 bg-ablr-primary/10 text-ablr-primary text-xs font-semibold rounded-full"
-                                  >
-                                    {tag}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                            
-                            {/* Links */}
-                            {faculty.linkedin && (
-                              <div className={`flex items-center gap-3 ${faculty.tags && faculty.tags.length > 0 ? 'pt-4 border-t border-gray-200' : ''}`}>
-                                <a
-                                  href={faculty.linkedin}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="flex items-center gap-2 text-ablr-primary hover:text-ablr-dark transition-colors duration-300 group/link"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <Linkedin size={20} className="group-hover/link:scale-110 transition-transform duration-300" />
-                                  <span className="text-sm font-semibold">LinkedIn</span>
-                                </a>
-                              </div>
-                            )}
-                          </div>
-                        ) : null}
-                        
-                      </div>
-                    </div>
-                  </ScrollAnimation>
-                </div>
-              ))}
-            </div>
+            <FacultyCarousel
+              faculty={currentFaculty.map((faculty) => ({
+                name: faculty.name,
+                title: faculty.role,
+                bio: faculty.summary || '',
+                image: faculty.image,
+                linkedin: faculty.linkedin,
+              }))}
+            />
           )}
         </div>
       </section>

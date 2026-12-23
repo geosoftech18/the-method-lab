@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useAdmin } from '@/contexts/AdminContext'
 import { Plus, Edit, Trash2, Search, Users, Linkedin } from 'lucide-react'
+import { toExternalUrl } from '@/lib/externalUrl'
 
 export const dynamic = 'force-dynamic'
 
@@ -143,7 +144,7 @@ export default function FacultyList() {
                     <td className="px-6 py-4">
                       {member.linkedinUrl ? (
                         <a
-                          href={member.linkedinUrl}
+                          href={toExternalUrl(member.linkedinUrl) || member.linkedinUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-2 text-ablr-primary hover:text-ablr-dark transition-colors"
